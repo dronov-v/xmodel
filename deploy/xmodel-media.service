@@ -1,0 +1,17 @@
+[Unit]
+Description=Temporary HTTPS image relay for xmodel
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/xmodel
+ExecStart=%h/xmodel/.venv/bin/python -u -m xmodel.tunnel
+Restart=always
+RestartSec=12
+UMask=0077
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target
+

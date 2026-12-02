@@ -1,0 +1,15 @@
+[Unit]
+Description=Loopback image endpoint for xmodel
+
+[Service]
+Type=simple
+WorkingDirectory=%h/xmodel
+ExecStart=%h/xmodel/.venv/bin/python -u -m xmodel.archive
+Restart=on-failure
+RestartSec=8
+UMask=0077
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target
+

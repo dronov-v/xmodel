@@ -1,0 +1,6 @@
+aiogram==3.25.0
+httpx==0.28.1
+python-dotenv==1.2.2
+Pillow>=11,<13
+google-auth[requests]>=2.40,<3
+
