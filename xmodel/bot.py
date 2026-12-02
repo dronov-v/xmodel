@@ -202,16 +202,21 @@ def build_router(
 
     async def generate(message, profile, topic, *, automatic=False, bot=None):
         photo_only = profile.post_format == "photo"
+        topic = (topic or "").strip()
         if not topic and not photo_only:
-            await message.answer("Команда принимает тему. Например, /draft почему стоит гулять утром")
-            return
+            if not profile.instructions:
+                await message.answer(
+                    "Сначала отправь тему: в параметрах ИИ нет инструкции, и модели не о чём писать."
+                )
+                return False
+            topic = "Выбери тему и напиши пост по инструкции профиля."
         if not automatic:
             await message.answer("Готовлю черновик.")
         try:
             text = "" if photo_only else await generator.generate(topic, profile)
         except (ValueError, ServiceError) as error:
             await message.answer(str(error))
-            return
+            return False
         draft = store.create(text, profile.id)
         image = None
         need_photo = profile.post_format != "text" and (photo_only or automatic or profile.photo_mode == "auto")
@@ -219,7 +224,7 @@ def build_router(
             draft, image = await attach_from_drive(message, draft, profile)
             if not image:
                 store.transition(draft, "rejected")
-                return
+                return False
         bot = bot or message.bot
         for ident in admin_ids():
             target = message if not automatic and ident == message.chat.id else ReviewChat(bot, ident)
@@ -227,6 +232,7 @@ def build_router(
                 await preview(target, draft, image)
             except TelegramAPIError as error:
                 logger.warning("Review delivery failed for draft %s: %s", draft.id, type(error).__name__)
+        return True
 
     install_menu(private, profiles, connections, generate, store, preview, admin_ids, owner_id, drive)
 

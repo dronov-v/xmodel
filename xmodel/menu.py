@@ -153,15 +153,20 @@ def install_menu(router, profiles, connections, generate, store, preview, admin_
             pending.pop(message.chat.id, None)
             prompt = "Бот возьмёт одну фотографию из источника, выбранного в профиле."
         elif topic:
-            prompt = f"<b>Тема</b>\n<blockquote>{escape(topic)}</blockquote>\nОтправь другой текст, чтобы сменить тему."
+            prompt = (f"<b>Тема</b>\n<blockquote>{escape(topic)}</blockquote>\n"
+                      "Тема необязательна. Отправь другой текст, чтобы сменить её, или нажми «Без темы».")
         elif profile.instructions:
-            prompt = "Отправь тему сообщением или нажми «Сгенерировать», чтобы ИИ выбрал тему по инструкции профиля."
+            prompt = ("Тема необязательна: нажми «Сгенерировать», и ИИ напишет пост по инструкции профиля. "
+                      "Отправь тему сообщением, если нужен конкретный повод.")
         else:
-            prompt = "Отправь тему следующим сообщением. Например, <i>три идеи для зимней прогулки</i>."
+            prompt = ("Инструкция профиля пуста. Отправь тему следующим сообщением. "
+                      "Например, <i>три идеи для зимней прогулки</i>.")
+        rows = [("📷 Собрать фото" if profile.post_format == "photo" else "Сгенерировать", f"ui:generate:{ident}")]
+        if profile.post_format != "photo" and profile.instructions and topic:
+            rows.append(("🎲 Без темы", f"ui:generate_none:{ident}"))
         await screen(
             message, f"<b>Новый черновик · @{escape(profile.name)}</b>\n\n{prompt}",
-            keys([("📷 Собрать фото" if profile.post_format == "photo" else "Сгенерировать", f"ui:generate:{ident}")],
-                 [("Параметры ИИ", f"ui:ai:{ident}"), ("‹ Профиль", f"ui:view:{ident}")]),
+            keys(rows, [("Параметры ИИ", f"ui:ai:{ident}"), ("‹ Профиль", f"ui:view:{ident}")]),
             inline=inline,
         )
 
@@ -317,13 +322,14 @@ def install_menu(router, profiles, connections, generate, store, preview, admin_
         elif profile:
             if action == "topic":
                 await generation_screen(message, profile)
-            elif action == "generate":
-                topic = topics.get((message.chat.id, ident))
-                if topic or profile.instructions or profile.post_format == "photo":
-                    await generate(message, profile, topic or "Выбери тему и напиши пост по инструкции профиля.")
+            elif action in {"generate", "generate_none"}:
+                if action == "generate_none":
+                    topics.pop((message.chat.id, ident), None)
+                if await generate(message, profile, topics.get((message.chat.id, ident)) or ""):
+                    topics.pop((message.chat.id, ident), None)
+                    pending.pop(message.chat.id, None)
                 else:
                     await generation_screen(message, profile)
-                    await message.answer("Сначала отправь тему поста.")
             elif action == "ai":
                 await ai_screen(message, profile)
             elif action == "posting":
